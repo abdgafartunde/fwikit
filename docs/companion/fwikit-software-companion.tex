@@ -1,0 +1,296 @@
+% Compile with: latexmk -pdf fwikit-software-companion.tex
+% The source bundle includes the two reconstruction figures.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[american]{babel}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,microtype}
+\usepackage[font=small,labelsep=period]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\hypersetup{
+ pdftitle={FWIKit. Classical and learned methods for acoustic waveform inversion},
+ pdfauthor={Abd'gafar Tunde Tiamiyu},
+ pdfsubject={FWIKit software companion},
+ pdfkeywords={acoustic inversion, full-waveform inversion, learned initialization, OpenFWI}}
+\urlstyle{same}
+\setlength{\emergencystretch}{1em}
+\renewcommand{\arraystretch}{1.13}
+\raggedbottom
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\dt}{\Delta t}
+\newcommand{\R}{\mathbb R}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\,#1}}
+\newcommand{\ms}{\ensuremath{\mathrm{m\,s^{-1}}}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\T}{^{\mathsf T}}
+
+\title{\textbf{FWIKit}\\[3pt]
+ \large\textbf{Classical and learned methods for acoustic waveform inversion}}
+\author{\href{https://orcid.org/0000-0003-1641-7196}{Abd'gafar Tunde Tiamiyu}\\[3pt]
+ \normalsize School of Mathematics, Jilin University, Changchun 130012, China}
+\date{\small 14 December 2026\\[2pt]
+ \small\href{https://github.com/abdgafartunde/fwikit}{Software repository on GitHub}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+FWIKit is an open-source toolkit for recovering two-dimensional acoustic velocity fields from pressure recordings. It combines a verified wave solver and discrete adjoint with neural velocity prediction and full-waveform inversion (FWI). Using synthetic OpenFWI data, we ask how much FWI improves a learned starting model and whether a network can improve a classical FWI reconstruction. On held-out curved models, FWI from a wider, acquisition-aware network reduced velocity error relative to both FWI from a compact network and the wider prediction alone. On flat models, the compact predictor trained only on flat layers had lower velocity error, while the wider hybrid fit the waveforms more closely. The two errors also diverged on validation models, where a network correction to the classical FWI image slightly reduced velocity error while worsening waveform fit.
+\end{abstract}
+
+\section{Motivation}
+A reflection can arrive at the correct time in a velocity model that places the reflector at the wrong depth. Consider a horizontal reflector at depth $H$ beneath a homogeneous layer of wave speed $c$. For a surface source and receiver separated by $x$, the reflected ray travels two equal segments, giving the travel time
+\begin{equation}
+ t(x)^2=\frac{4H^2+x^2}{c^2}=t(0)^2+\frac{x^2}{c^2}.
+ \label{eq:offset}
+\end{equation}
+At zero offset, the travel time determines $H/c$. Multiple offsets also constrain $1/c^2$ through the slope of $t^2$ against $x^2$. The range of measured offsets therefore affects which properties of the medium can be recovered, even in this simple setting.
+
+Full-waveform inversion uses the timing and amplitude of recorded pressure waves~\cite{fwi}. If the starting velocity predicts arrivals too early or too late, a local optimizer can match the wrong cycle. A neural predictor provides one way to build a better start from the same observations~\cite{wu,vantassel}. Its estimate also reflects the training geology. For instance, a network trained on horizontal layers may continue an interface across a region where the true interface bends.
+
+A network can also act on the output of FWI. Plotnitskii et al.~\cite{plotnitskii} used elastic FWI updates to predict a low-wavenumber model for further inversion. We consider a related question in the acoustic setting and compare applying a shared image correction before or after FWI. For both orders we use a common solver, comparing its forward predictions with OpenFWI recordings~\cite{openfwi} and checking the derivatives from its discrete adjoint. We use a second set of test models to ask whether the direct neural prediction is itself a good start for FWI. At each step, we measure velocity error alongside waveform fit to see whether fitting the recordings improves recovery of the subsurface.
+
+\clearpage
+\section{Wave propagation and the discrete adjoint}\label{sec:forward}
+Let $c(x,z)>0$ be the wave speed in a two-dimensional medium of constant density, with depth $z$ increasing downwards. For squared slowness $m=c^{-2}$ and a source at $\xi_s$ with time function $q_s$, the acoustic pressure in the physical domain satisfies
+\begin{equation}
+ m\,\partial_{tt}u_s-\Delta u_s=q_s(t)\delta_{\xi_s},
+ \qquad u_s(\cdot,0)=\partial_tu_s(\cdot,0)=0 .
+ \label{eq:wave}
+\end{equation}
+The discretization defines a map $F$ from the squared slowness at $N$ physical nodes to traces indexed by shot, time and receiver. We use Euclidean inner products for both model and trace arrays.
+
+\subsection{Forward discretizations}
+On a grid of spacing $h$ and time step $\dt$, let $S_s$ and $P_s$ sample the field at the source and receivers. Write $q_s^k=q_s(k\dt)$, omit the shot index on $u^k$, and use $\odot$ for componentwise multiplication. For the single-model example in Section~\ref{sec:inverse}, we use bilinear interpolation and pad the grid with fixed exterior velocity and damping $\eta$. Writing $\widetilde m$ for the padded squared slowness, we obtain the centered update
+\begin{equation}
+ \widetilde m\odot\frac{u^{k+1}-2u^k+u^{k-1}}{\dt^2}
+ +\eta\odot\frac{u^{k+1}-u^{k-1}}{2\dt}
+ -L_hu^k=\frac{S_s\T q_s^k}{h^2}.
+ \label{eq:reference}
+\end{equation}
+Here $L_h$ is the discrete Laplacian with zero outer boundary values. For $q_s^0=0$ we set $u^0=u^1=0$, advance from $k=1$ and record $P_su^k$ at sample $k$.
+
+The OpenFWI solver samples grid nodes and forms $Em$ by copying the nearest physical value into each padding cell. The update uses a dimensionless fourth-order periodic Laplacian $L$ and a damping coefficient $\beta$
+\begin{equation}
+ u^{k+1}=2u^k-u^{k-1}-\beta\odot(u^k-u^{k-1})
+ +\frac{(\dt/h)^2}{Em}\odot\big(Lu^k+h^2 S_s\T q_s^k\big).
+ \label{eq:vel}
+\end{equation}
+Division is componentwise. Starting from $u^{-1}=u^0=0$, we record $P_su^{k+1}$ at sample $k$. The damping $\beta$ is a fixed profile times the smooth minimum $-\tau\log(N^{-1}\sum_i e^{-c_i/\tau})$, with $\tau=0.1$~\ms. Because the smooth minimum depends on the unknown velocity, its derivative enters the adjoint.
+
+\subsection{Differentiating the time steps}
+To form a gradient of the waveform misfit, we need the transpose of the derivative of $F$. Stacking the updated fields in $U_s$ gives a block lower triangular system $A(m)U_s=b_s(m)$ for either recurrence. Write $F_s(m)=\mathcal P_sU_s$, where $\mathcal P_s$ samples the recorded times and receiver positions. For a perturbation $v$ of $m$ and data weights $y_s$, the tangent field $\dot U_s=U_s'(m)[v]$ and adjoint field $\lambda_s$ satisfy
+\begin{equation}
+ A\dot U_s=b_s'(m)[v]-A'(m)[v]U_s,\qquad
+ A\T\lambda_s=\mathcal P_s\T y_s .
+ \label{eq:adj}
+\end{equation}
+Taking the inner product of the first equation with $\lambda_s$ and using the second gives
+\begin{equation}
+ \ip{F'(m)\T y}{v}
+ =\sum_s\ip{y_s}{\mathcal P_s\dot U_s}
+ =\sum_s\ip{\lambda_s}{b_s'(m)[v]-A'(m)[v]U_s}.
+ \label{eq:transpose}
+\end{equation}
+The transpose solve proceeds backwards in time. In~\eqref{eq:reference}, $b_s'(m)[v]=0$ because the source is independent of $m$. In~\eqref{eq:vel}, the multiplier of the stencil and source varies as
+\[
+ \delta a=-a\odot(Ev)/(Em),\qquad a=(\dt/h)^2/(Em).
+\]
+Thus $b_s'(m)[v]$ includes $\delta a\odot h^2 S_s\T q_s^k$, and $A'(m)[v]$ includes the variations of both the stencil multiplier and the damping. For terms that depend on $Em$, applying $E\T$ accumulates the sensitivities of the padded copies at their original physical nodes.
+
+\clearpage
+\section{Classical waveform inversion}\label{sec:inverse}
+Given measured traces $d$, we use the forward map to fit the data over a range of frequencies. Choose a fixed speed $c_0$ and optimize in dimensionless squared slowness $\theta=(c_0/c)^2$, so $m=m_0\theta$ with $m_0=c_0^{-2}$. Velocity bounds $0<c_{\min}<c_{\max}$ give $\mathcal B=[(c_0/c_{\max})^2,(c_0/c_{\min})^2]^N$. At cutoff $f$ the objective is
+\begin{equation}
+ J_f(\theta)=\frac12\norm{W_f\big(F(m_0\theta)-d\big)}_2^2+
+ \frac{\alpha}{2N_e}\norm{D_{\rm e}(\theta-\theta_{\rm ref})}_2^2,
+ \qquad \theta\in\mathcal B .
+ \label{eq:fwi}
+\end{equation}
+On the square grids considered here, $D_{\rm e}$ takes differences across the $N_e$ horizontal and vertical edges. The penalty with $\alpha\ge0$ favors the spatial increments of the reference model $\theta_{\rm ref}$. A uniform change in $\theta$ leaves the penalty unchanged.
+
+Before measuring the residual, we taper the traces with $T$, apply a low-pass filter $B_f$, and balance amplitudes using gains $G$ fitted to the tapered observations. The normalization $s_f=\norm{GB_fTd}_2>0$ scales the residual by the norm of the processed data. The transform and its transpose are
+\begin{equation}
+ W_f=GB_fT/s_f,\qquad W_f\T=TB_fG/s_f .
+ \label{eq:pre}
+\end{equation}
+The real, even Fourier multiplier and the use of cropping as the transpose of zero padding make $B_f$ self-adjoint. Since tapering and filtering generally do not commute, the gradient requires the reversed order in~\eqref{eq:pre}. With $W_f$ fixed and $r=F(m_0\theta)-d$, we obtain
+\begin{equation}
+ \nabla J_f(\theta)=m_0 F'(m_0\theta)\T W_f\T W_fr
+       +\frac{\alpha}{N_e}D_{\rm e}\T D_{\rm e}(\theta-\theta_{\rm ref}).
+ \label{eq:grad}
+\end{equation}
+Equation~\eqref{eq:transpose} gives the data gradient using $y=W_f\T W_f r$ and the scale factor $m_0$.
+
+A small cutoff gives longer-period components more weight when arrival times are still inaccurate. In the single-frequency example, the mean squared difference between two unit cosines of frequency $\nu$ separated by a delay $\delta$ is $1-\cos(2\pi\nu\delta)$ over an integer number of periods. Descent reduces $|\delta|$ within half a period of the correct alignment. This range grows as $\nu$ falls, motivating a low initial cutoff and a sequence of higher cutoffs, each starting from the previous estimate~\cite{bunks}.
+
+
+\subsection{A reference model shared across initializations}
+The reference velocity $c_{\rm ref}(d)$ supplies the regularization target for all initializations. We start from the mean $\bar c$ of the mixed training velocities and estimate the surface speed $\widehat c_s$ from near-offset direct arrivals. We take the median of the reciprocal slopes of reliable time-versus-offset fits and use it to shift the training mean near the surface
+\begin{equation}
+ c_{\rm ref}(x,z;d)=
+ \Pi_{[c_{\min},c_{\max}]}
+ \left[\bar c(x,z)
+       +\bigl(\widehat c_s-\langle\bar c(\cdot,0)\rangle_x\bigr)
+         e^{-z/\ell}\right],\qquad \ell=250\ \mathrm m .
+ \label{eq:ref}
+\end{equation}
+Here $\langle\cdot\rangle_x$ averages over surface columns and $\Pi$ clips pointwise. If calibration fails, we retain the training mean. Fixing $\theta_{\rm ref}=(c_0/c_{\rm ref})^2$ in~\eqref{eq:fwi} lets us change the starting velocity while using the same objective.
+
+At each frequency stage we use L-BFGS-B~\cite{byrd} in coordinates $\theta=\theta_{\rm start}+s\odot \zeta$. The positive scales $s_i$ are proportional to $(I_i/\max_j I_j+0.05)^{-1/2}$ for the diagonal illumination proxy $I$ at the stage start, with unit scales if the proxy vanishes. We fix this change of coordinates within the stage and transform the bounds and gradient with it. The next stage starts from the last accepted model of the preceding one. Write $\mathcal S_d(c_{\rm start})$ for the velocity at the end of the schedule. The classical reconstruction is $c_{\rm C}=\mathcal S_d(c_{\rm ref})$.
+
+In a synthetic receiver-coverage test, we use projected gradient descent on a $41\times51$ grid and generate the traces on a finer grid with 1\% relative noise. With receiver lines at 10 and 390~m depth, frequency continuation lowered velocity mean absolute error (MAE) from 35.03 to 20.11~\ms\ relative to single-band inversion at the same evaluation limits. With only the shallow line, the same continuation schedule gave 155.34~\ms.
+
+\clearpage
+\section{Neural prediction and hybrid inversion}\label{sec:learned}
+\subsection{Direct inversion with acquisition coordinates}
+A direct predictor estimates velocity from the recordings and can supply a starting model for the solver in Section~\ref{sec:inverse}. We write it as $\mathcal D_\phi(d)=a^{-1}(G_\phi(X))$, where $X$ contains the normalized recordings and $a(c)=(c-c_{\min})/(c_{\max}-c_{\min})$ scales velocity to $[0,1]$. Following the InversionNet encoder--decoder design~\cite{wu}, the compact model stacks shot gathers as channels and maps the encoded features to a coarse image grid through a dense layer.
+
+The acquisition-aware model instead keeps the receiver axis through the trace encoder. Like SeisInvNet~\cite{li}, it conditions individual traces on acquisition information. Parallel temporal convolutions of widths 9 and 33 and a downsampling layer produce a feature at each receiver and reduced time. The corresponding feature $f_{srt}$ includes an embedding of the source and receiver positions and their signed receiver-minus-source offset. To turn these features into an image, we pool the shots at each receiver and time using a shared score $\ell_{\rm shot}$, then pool the times at that receiver using a learned query $q_i$ for each depth index $i$. For feature width $C$, the reductions are
+\begin{align}
+ v_{rt} &= \sum_s
+    \operatorname{softmax}_s\!\big(\ell_{\rm shot}(f_{srt})\big)\,f_{srt},\\
+ H_{ir} &= \sum_t
+    \operatorname{softmax}_t\!\left(\frac{q_i^{\mathsf T}(Kv_{rt}+b_t)}{\sqrt C}\right)v_{rt}.
+ \label{eq:geometry}
+\end{align}
+Here $K$ projects the pooled trace features and $b_t$ marks their time index. The features $H_{ir}$ now lie on a depth-by-receiver grid, where a convolutional encoder and decoder with residual blocks and skip connections form the final image. All direct predictors use a sigmoid output and train on the same scaled loss
+\begin{equation}
+ \mathcal L(\phi)=\frac{1}{nN}\sum_{j=1}^{n}
+       \norm{G_\phi(X_j)-a(c_j)}_1
+ \label{eq:net}
+\end{equation}
+on $n$ training pairs. The compact, acquisition-aware and wider acquisition-aware models have 13.36, 12.93 and 25.08 million parameters, respectively.
+
+\subsection{Placing learned correction before or after FWI}
+The direct prediction can supply the FWI start on its own or guide a residual correction. For the second approach we freeze the wider predictor $\mathcal D$ and train a correction network $R_\psi$ to update a base image $c_b$
+\begin{equation}
+ \mathcal N_\psi(d,c_b)=a^{-1}\!\left[
+ \Pi_{[0,1]}\!\left(a(c_b)+R_\psi\big(a(\mathcal D(d)),a(c_b)\big)\right)\right].
+ \label{eq:correction}
+\end{equation}
+The correction has four residual blocks of width 32 and 74,881 parameters. Its zero-initialized output convolution makes the initial residual vanish. To use the same weights before or after FWI, we train with the reference $c_{\rm ref}$ and the classical reconstruction $c_{\rm C}$ as base images, giving their MAEs equal weight. Each composition below uses one FWI solve under the same work limit.
+\begin{align*}
+ \text{Correction then FWI} &\quad \mathcal S_d\!\left(\mathcal N_\psi(d,c_{\rm ref})\right),\\
+ \text{FWI then correction} &\quad \mathcal N_\psi(d,c_{\rm C}),\\
+ \text{Direct predictor then FWI} &\quad \mathcal S_d(\mathcal D(d)).
+\end{align*}
+To probe what the correction gains from the direct prediction, we also train an image-only variant that receives only the classical reconstruction $a(c_{\rm C})$.
+
+\clearpage
+\section{Numerical protocol}\label{sec:protocol}
+\subsection{Acquisition and numerical checks}
+We compare the methods on the same synthetic OpenFWI observations~\cite{openfwi}, using FlatVel-A for horizontal layers and CurveVel-A for curved layers. Both use a $70\times70$ grid at $10$~m spacing, with sources and receivers one cell below the top. The five sources occupy horizontal indices $0,17,34,52,69$, and receivers occupy all 70 horizontal positions. The $15$~Hz Ricker pulse peaks at sample 73 at a time step of $1$~ms. The solver uses a quadratic sponge over 120 padding cells per edge. For both families we retain samples $0$--$699$.
+
+Across eight training models, four from each family, the largest relative discrepancy between the predicted traces from~\eqref{eq:vel} and the supplied recordings was $3.55\times10^{-5}$. To check the derivative used for inversion, we ran six adjoint dot-product tests, all with relative discrepancies below $8\times10^{-13}$. At the 18~Hz cutoff, the directional derivative $\ip{\nabla J_f}{v}$ agreed with the centered difference $\big(J_f(\theta+\varepsilon v)-J_f(\theta-\varepsilon v)\big)/(2\varepsilon)$ within a relative $5\times10^{-7}$ at steps $3\times10^{-5}$ and $10^{-5}$, for three directions of unit infinity norm per family.
+
+For the comparisons, the FWI objective uses velocity bounds of 1,500--4,500~\ms, $c_0=2,000$~\ms, and $\alpha=0.01$. We taper 5\% of the record at each end and set the relative RMS floor for trace balancing to 0.2. To compare starting models at the same work allowance, we use cutoffs of 8, 12 and 18~Hz, with at most 12 joint objective and gradient evaluations per cutoff, including rejected trials.
+
+\subsection{Training, validation and test models}
+Each direct predictor uses 2,000 training models, and we select its weights by velocity MAE on 250 validation models. The flat-only split draws from FlatVel-A, and the mixed split draws equally from both families. We normalize each shot position using statistics fitted over the observed windows of the training records. For the compact model we pad the normalized records with zeros, and a check confirmed that altering unobserved samples leaves direct inference unchanged. Each direct model trains for 60 epochs with three seeds, Adam at $10^{-3}$ and batches of 16. The shared correction uses 128 training and 32 validation models balanced by family, with 40 epochs, the same learning rate and batches of eight.
+
+We compare the order of FWI and learned correction on 16 OpenFWI test models per family. To evaluate direct neural initialization, we use 32 different OpenFWI test models per family. We check for exact duplicates across training, validation and test data. We fix the selected neural network weights during testing and use the true velocities to score the reconstructions.
+
+\subsection{Measures and paired comparisons}
+We use the true model $c$ to score velocity MAE over the full image and over its deepest 23 rows. To measure errors in lateral structure, subtract the horizontal mean of each row of $\widehat c-c$ and average the squared residual over pixels, seeds within models, and models within each family. Taking the square root yields the lateral root mean square error (RMSE).
+
+For waveform fit we use $\norm{(F(\widehat c^{-2})-d)_W}_2/\norm{d_W}_2$ on the unfiltered recordings. We report the full window $W=0$--$699$ and the late window $W=400$--$699$, since early arrivals can dominate the norm on the full record. We average MAE and waveform error over seeds within each model before pooling models. A candidate with family mean MAE $M_{\rm cand}$ improves on a baseline $M_{\rm base}$ by $1-M_{\rm cand}/M_{\rm base}$. The 95\% percentile intervals use 10,000 paired bootstrap resamples of models within each family.
+
+\clearpage
+\section{Comparison of hybrid orders}\label{sec:hybrid-results}
+The order of FWI and learned correction affects both waveform fit and velocity recovery. Classical FWI smears the deeper curved interfaces in Figure~\ref{fig:hybrid-results}. With FWI first, the network adds structure to this image and the corrected velocity is scored directly, so the waveform residual can rise. Table~\ref{tab:hybrid-results} shows how both errors change when FWI is applied last.
+
+\begin{figure}[!ht]
+ \centering
+ \includegraphics[width=\linewidth]{hybrid-order-reconstructions.pdf}
+ \caption{Curved-layer reconstructions for seed 17. The top row shows OpenFWI model CurveVel-A 49:285. The bottom row shows CurveVel-A 49:432, for which the wider direct predictor had its largest seed-averaged error in this comparison. The rightmost column shows FWI started from the wider prediction.}
+ \label{fig:hybrid-results}
+\end{figure}
+
+\begin{table}[!ht]
+ \centering\small
+ \caption{Hybrid-order comparison on 16 curved models. The three velocity errors are in \ms.}
+ \label{tab:hybrid-results}
+ \begin{tabular}{@{}lrrrrr@{}}
+ \toprule
+ Method & MAE & Deep MAE & Lateral RMSE & Full error & Late error\\
+ \midrule
+ Classical FWI & 386.68 & 537.98 & 280.75 & 5.36\% & 39.20\%\\
+ Wider predictor & 171.08 & 242.01 & 233.74 & 15.58\% & 72.29\%\\
+ FWI then correction & 174.59 & 246.73 & 236.72 & 16.71\% & 75.59\%\\
+ Correction then FWI & 156.89 & 242.70 & 218.11 & 4.39\% & 31.30\%\\
+ Wider predictor then FWI & 156.10 & 240.79 & 218.04 & 4.39\% & 30.99\%\\
+ \bottomrule
+ \end{tabular}
+\end{table}
+
+Putting FWI last lowered the curved-model MAE by 10.14\% relative to putting it first (paired 95\% interval 6.60--13.83\%). It improved 15 of 16 cases and also fit the late waveforms more closely. We assessed each correction order against a 5\% minimum gain in mean MAE relative to both the other order and the wider predictor alone, with no increase in deep MAE or lateral RMSE. Correction then FWI gained 8.29\% over the wider predictor alone, but deep MAE rose by $0.69$~\ms\ against that baseline. FWI started directly from the wider prediction had lower deep MAE than either correction order. We evaluated this simpler approach on a separate group of test models.
+
+\clearpage
+\section{Evaluation of direct neural initialization}\label{sec:initialization-results}
+On the separate test set, we assess whether the wider prediction improves FWI initialization and whether FWI in turn improves that prediction. The curved comparisons use FWI from the compact mixed predictor and the wider direct prediction as baselines. The decision rule requires a mean MAE gain of at least 5\%, a positive lower interval bound and no increase in deep MAE or lateral RMSE against either baseline. The flat cases provide a secondary comparison with a compact predictor trained exclusively on flat-layer models.
+
+\begin{figure}[!ht]
+ \centering
+ \includegraphics[width=\linewidth]{learned-initialization-reconstructions.pdf}
+ \caption{Reconstructions for seed 17 on OpenFWI models FlatVel-A 49:431 and CurveVel-A 49:143. In the curved row, ticks mark the true interface depths. The wider start places the shallow interface near A closer to its true depth. The deep interface near B remains too shallow after refinement.}
+ \label{fig:initialization-results}
+\end{figure}
+
+\begin{table}[!ht]
+ \centering\small
+ \caption{Reconstruction errors on 32 test models per family. Velocity errors are in \ms.}
+ \label{tab:initialization-results}
+ \begin{tabular}{@{}lrrrrr@{}}
+ \toprule
+ Method & MAE & Deep MAE & Lateral RMSE & Full error & Late error\\
+ \midrule
+ \multicolumn{6}{@{}l}{\textit{Curved models}}\\
+ Compact mixed predictor then FWI & 177.87 & 295.22 & 222.27 & 4.05\% & 33.38\%\\
+ Wider predictor & 176.90 & 279.15 & 218.00 & 12.41\% & 70.57\%\\
+ Wider predictor then FWI & 164.17 & 277.23 & 208.30 & 3.63\% & 30.04\%\\
+ \midrule
+ \multicolumn{6}{@{}l}{\textit{Flat models}}\\
+ Compact predictor (flat-only) & 78.00 & 126.23 & 37.12 & 8.91\% & 42.00\%\\
+ Compact mixed predictor then FWI & 105.45 & 184.66 & 67.05 & 3.22\% & 19.27\%\\
+ Wider predictor & 103.56 & 175.12 & 40.53 & 11.44\% & 52.62\%\\
+ Wider predictor then FWI & 89.64 & 159.65 & 50.90 & 2.99\% & 17.64\%\\
+ \bottomrule
+ \end{tabular}
+\end{table}
+
+On curved models, the wider start lowered mean MAE by 7.70\% relative to the compact start. The paired 95\% interval of 0.52--14.28\% supports a positive mean gain while allowing effects smaller than the 5\% point-estimate threshold. Twenty of 32 cases improved, with signed gains from $-73.00$ to $102.52$~\ms. Against the wider prediction alone, FWI lowered mean MAE by 7.20\% (5.53--8.95\%) and improved 31 of 32 cases. Both comparisons met the rule at the specified work limit. The compact and wider starts used 6,845 and 6,846 joint evaluations over 192 solves each, and 1,071 of 1,152 stages reached the cap.
+
+\clearpage
+\section{Discussion}
+On validation models drawn equally from the two families, the compact, similarly sized acquisition-aware and wider models gave MAEs of 165.03, 154.64 and 143.94~\ms. The held-out test compares the compact and wider starts, so the observed difference may reflect both architecture and capacity.
+
+On flat models, the compact predictor trained only on flat-layer models had lower MAE, while the wider hybrid fit the waveforms more closely. The compact predictor saw twice as many flat training examples as the mixed predictors, so the comparison also reflects the training distribution. FWI from the wider start reduced MAE relative to the wider predictor alone, while lateral RMSE rose from 40.53 to 50.90~\ms.
+
+\subsection{Refining the classical FWI image}
+Waveform and image errors also diverged when we corrected the classical reconstruction. On 32 validation models, the network that used only the classical image lowered MAE from 305.26 to 296.59~\ms\ and deep MAE from 452.26 to 439.85~\ms, while late waveform error rose from 35.57\% to 53.97\%. A second correction network given both the classical image and the wider prediction achieved 133.56~\ms, close to the wider prediction alone at 131.96~\ms. The image loss permits updates that worsen waveform fit. These cases also guided the choice of trained weights, so this comparison describes validation performance.
+
+\subsection{Scope and software availability}
+The paired intervals describe variation across synthetic models at one acquisition and work budget. Transfer to field data, changes in coverage and longer budgets remain open.
+
+The \href{https://github.com/abdgafartunde/fwikit}{FWIKit repository} provides the solver and a \href{https://github.com/abdgafartunde/fwikit/tree/v0.1.0/examples}{guide to the receiver-coverage example}. Zenodo preserves software version 0.1.0 (\doi{10.5281/zenodo.24755914}). The supplementary material provides the data splits, scores and a script to regenerate both tables and their paired intervals. Rerunning the reconstructions from the recordings also requires the experiment code and trained weights.
+
+\begin{thebibliography}{9}
+\footnotesize
+\setlength{\itemsep}{1pt}
+\bibitem{fwi} A. Tarantola. Inversion of seismic reflection data in the acoustic approximation.
+\textit{Geophysics} 49(8), 1259--1266, 1984. \doi{10.1190/1.1441754}.
+\bibitem{wu} Y. Wu and Y. Lin. InversionNet: An efficient and accurate data-driven full waveform inversion.
+\textit{IEEE Transactions on Computational Imaging} 6, 419--433, 2020. \doi{10.1109/TCI.2019.2956866}.
+\bibitem{vantassel} J. P. Vantassel, K. Kumar and B. R. Cox. Using convolutional neural networks to develop starting models for near-surface 2-D full waveform inversion. \textit{Geophysical Journal International} 231(1), 72--90, 2022. \doi{10.1093/gji/ggac179}.
+\bibitem{openfwi} C. Deng, S. Feng, H. Wang, X. Zhang, P. Jin, Y. Feng, Q. Zeng, Y. Chen and Y. Lin. OpenFWI: Large-scale multi-structural benchmark datasets for full waveform inversion. \textit{Advances in Neural Information Processing Systems} 35, 6007--6020, 2022. \doi{10.52202/068431-0435}.
+\bibitem{plotnitskii} P. Plotnitskii, O. Ovcharenko, V. Kazei, D. Peter and T. Alkhalifah.
+Deep learning enhanced initial model prediction in elastic FWI: application to marine streamer data. \href{https://arxiv.org/abs/2501.12992}{arXiv:2501.12992}, 2025.
+\bibitem{bunks} C. Bunks, F. M. Saleck, S. Zaleski and G. Chavent. Multiscale seismic waveform inversion.
+\textit{Geophysics} 60(5), 1457--1473, 1995. \doi{10.1190/1.1443880}.
+\bibitem{byrd} R. H. Byrd, P. Lu, J. Nocedal and C. Zhu. A limited memory algorithm for bound constrained optimization. \textit{SIAM Journal on Scientific Computing} 16(5), 1190--1208, 1995. \doi{10.1137/0916069}.
+\bibitem{li} S. Li, B. Liu, Y. Ren, Y. Chen, S. Yang, Y. Wang and P. Jiang.
+Deep-learning inversion of seismic data. \textit{IEEE Transactions on Geoscience and Remote Sensing} 58(3), 2135--2149, 2020. \doi{10.1109/TGRS.2019.2953473}.
+\end{thebibliography}
+\end{document}

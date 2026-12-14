@@ -31,6 +31,8 @@ The learned workflow trains a velocity predictor on the fixed OpenFWI split and 
 
 The benchmarks use synthetic geology with known velocities, which makes it possible to evaluate waveform fit and subsurface recovery separately. [Benchmark results](docs/BENCHMARKS.md) · [Methods](docs/METHODS.md) · [Data and attribution](docs/DATA.md)
 
+The software companion explains the wave solver and its adjoint, compares the two hybrid orders, and evaluates learned initialization on held-out OpenFWI models. [Companion paper (PDF)](docs/companion/fwikit-software-companion.pdf) · [Reproduction supplement (ZIP)](docs/companion/fwikit-evidence.zip)
+
 ## License and citation
 
 For the current repository, cite FWIKit and give the version or commit you used. The first archived release has the following citation.
