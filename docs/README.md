@@ -1,4 +1,4 @@
-# Seismic inversion documentation
+# FWIKit documentation
 
 - **Run the tutorial.** Generate synthetic seismic recordings, recover a velocity model on a CPU and inspect the reconstruction alongside the known subsurface. [Examples](../examples/README.md)
 - **Run learned or hybrid inversion.** Train the network on a fixed split, predict velocity from a single gather and pass that map to the acoustic solver for refinement. [Training, inference and refinement](../scripts/README.md)

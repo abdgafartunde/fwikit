@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "seismic-inversion-ml"
+name = "fwikit"
 version = "0.1.0"
 description = "Research toolkit for classical, learned and hybrid acoustic seismic inversion"
 readme = "README.md"
@@ -20,7 +20,7 @@ learned = ["torch>=2.8,<3"]
 fwi = ["numpy>=1.26,<2.5", "numba>=0.66,<0.67", "scipy>=1.15,<2"]
 
 [project.urls]
-Repository = "https://github.com/abdgafartunde/seismic-inversion-ml"
+Repository = "https://github.com/abdgafartunde/fwikit"
 
 [tool.setuptools.packages.find]
 where = ["src"]

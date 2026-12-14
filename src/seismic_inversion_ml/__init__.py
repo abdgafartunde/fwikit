@@ -1,3 +1,3 @@
-"""Classical, learned and hybrid methods for two-dimensional seismic inversion."""
+"""FWIKit methods for two-dimensional acoustic seismic inversion."""
 
 __version__ = "0.1.0"

@@ -1,14 +1,14 @@
-# Seismic Inversion ML
+# FWIKit
 
-Seismic Inversion ML is a Python toolkit for reconstructing two-dimensional subsurface velocity from acoustic wave recordings. It compares three approaches on the same observations. Classical full-waveform inversion updates a velocity model to fit the recorded waves. A neural network predicts velocity directly from the recordings. The hybrid uses that prediction as the starting model for full-waveform inversion.
+FWIKit is a Python toolkit for reconstructing two-dimensional subsurface velocity from acoustic wave recordings. It compares three approaches on the same observations. Classical full-waveform inversion updates a velocity model to fit the recorded waves. A neural network predicts velocity directly from the recordings. The hybrid uses that prediction as the starting model for full-waveform inversion. The original release was archived as Seismic Inversion ML.
 
 ## Run a reconstruction on a CPU
 
 With Python 3.11 or newer, run the following commands on macOS or Linux. The example generates its own synthetic recordings and needs only the example dependencies.
 
 ```sh
-git clone https://github.com/abdgafartunde/seismic-inversion-ml.git
-cd seismic-inversion-ml
+git clone https://github.com/abdgafartunde/fwikit.git
+cd fwikit
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[examples]'
@@ -32,6 +32,8 @@ The learned workflow trains a velocity predictor on the fixed OpenFWI split and 
 The benchmarks use synthetic geology with known velocities, which makes it possible to evaluate waveform fit and subsurface recovery separately. [Benchmark results](docs/BENCHMARKS.md) · [Methods](docs/METHODS.md) · [Data and attribution](docs/DATA.md)
 
 ## License and citation
+
+For the current repository, cite FWIKit and give the version or commit you used. The first archived release has the following citation.
 
 Abd'gafar Tunde Tiamiyu (2026). *Seismic Inversion ML* (v0.1.0). Zenodo. [DOI 10.5281/zenodo.24755914](https://doi.org/10.5281/zenodo.24755914)
 
