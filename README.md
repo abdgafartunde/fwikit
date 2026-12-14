@@ -32,8 +32,10 @@ The software companion derives the forward and adjoint equations and compares di
 
 ## License and citation
 
-For the current repository, cite FWIKit and give the version or commit you used. The first archived release has the following citation.
+Cite the version you used and give the commit if you worked from a development checkout.
 
-Abd'gafar Tunde Tiamiyu (2026). *Seismic Inversion ML* (v0.1.0). Zenodo. [DOI 10.5281/zenodo.24755914](https://doi.org/10.5281/zenodo.24755914)
+Abd'gafar Tunde Tiamiyu (2026). *FWIKit* (v0.2.0). Zenodo. [DOI 10.5281/zenodo.25182105](https://doi.org/10.5281/zenodo.25182105)
+
+The first release was archived as *Seismic Inversion ML* (v0.1.0). [Earlier release DOI](https://doi.org/10.5281/zenodo.24755914)
 
 The toolkit is available under the MIT license. Cite OpenFWI as well when using its data. [Project page](https://abdgafartunde.github.io/research/seismic-inversion-ml/) · [License](LICENSE) · [Software citation metadata](CITATION.cff) · [Data citation](docs/DATA.md)

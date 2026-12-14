@@ -3,6 +3,7 @@ message: "If you use this toolkit, please cite the software and identify the ver
 title: FWIKit
 type: software
 version: "0.2.0"
+doi: 10.5281/zenodo.25182105
 abstract: >-
   A Python toolkit for reconstructing two-dimensional subsurface velocity from
   synthetic acoustic recordings. It compares classical full-waveform inversion,
