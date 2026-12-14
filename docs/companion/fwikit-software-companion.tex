@@ -8,6 +8,7 @@
 \usepackage{amsmath,amssymb,graphicx,booktabs,microtype}
 \usepackage[font=small,labelsep=period]{caption}
 \usepackage[hidelinks]{hyperref}
+\usepackage{upquote}
 \graphicspath{{figures/}}
 \hypersetup{
  pdftitle={FWIKit. Classical and learned methods for acoustic waveform inversion},
@@ -225,7 +226,9 @@ The order of FWI and learned correction affects both waveform fit and velocity r
  \end{tabular}
 \end{table}
 
-Putting FWI last lowered the curved-model MAE by 10.14\% relative to putting it first (paired 95\% interval 6.60--13.83\%). It improved 15 of 16 cases and also fit the late waveforms more closely. We assessed each correction order against a 5\% minimum gain in mean MAE relative to both the other order and the wider predictor alone, with no increase in deep MAE or lateral RMSE. Correction then FWI gained 8.29\% over the wider predictor alone, but deep MAE rose by $0.69$~\ms\ against that baseline. FWI started directly from the wider prediction had lower deep MAE than either correction order. We evaluated this simpler approach on a separate group of test models.
+Putting FWI last lowered the curved-model MAE by 10.14\% relative to putting it first (paired 95\% interval 6.60--13.83\%). It improved 15 of 16 cases and also fit the late waveforms more closely. We assessed each correction order against a 5\% minimum gain in mean MAE relative to both the other order and the wider predictor alone, with no increase in deep MAE or lateral RMSE. Correction then FWI gained 8.29\% over the wider predictor alone, but deep MAE rose by $0.69$~\ms\ against that baseline.
+
+Waveform and image errors also diverged when we corrected the classical reconstruction. On 32 validation models, correcting the classical image alone lowered MAE from 305.26 to 296.59~\ms\ and deep MAE from 452.26 to 439.85~\ms, while late waveform error rose from 35.57\% to 53.97\%. A second network given the classical image and the wider prediction achieved an MAE of 133.56~\ms, close to the wider prediction alone at 131.96~\ms. These models also guided the choice of weights. FWI started directly from the wider prediction had lower deep MAE than either correction order, so we evaluated that approach on a separate set of test models.
 
 \clearpage
 \section{Evaluation of direct neural initialization}\label{sec:initialization-results}
@@ -268,13 +271,18 @@ On validation models drawn equally from the two families, the compact, similarly
 
 On flat models, the compact predictor trained only on flat-layer models had lower MAE, while the wider hybrid fit the waveforms more closely. The compact predictor saw twice as many flat training examples as the mixed predictors, so the comparison also reflects the training distribution. FWI from the wider start reduced MAE relative to the wider predictor alone, while lateral RMSE rose from 40.53 to 50.90~\ms.
 
-\subsection{Refining the classical FWI image}
-Waveform and image errors also diverged when we corrected the classical reconstruction. On 32 validation models, the network that used only the classical image lowered MAE from 305.26 to 296.59~\ms\ and deep MAE from 452.26 to 439.85~\ms, while late waveform error rose from 35.57\% to 53.97\%. A second correction network given both the classical image and the wider prediction achieved 133.56~\ms, close to the wider prediction alone at 131.96~\ms. The image loss permits updates that worsen waveform fit. These cases also guided the choice of trained weights, so this comparison describes validation performance.
-
-\subsection{Scope and software availability}
 The paired intervals describe variation across synthetic models at one acquisition and work budget. Transfer to field data, changes in coverage and longer budgets remain open.
 
-The \href{https://github.com/abdgafartunde/fwikit}{FWIKit repository} provides the solver and a \href{https://github.com/abdgafartunde/fwikit/tree/v0.1.0/examples}{guide to the receiver-coverage example}. Zenodo preserves software version 0.1.0 (\doi{10.5281/zenodo.24755914}). The supplementary material provides the data splits, scores and a script to regenerate both tables and their paired intervals. Rerunning the reconstructions from the recordings also requires the experiment code and trained weights.
+\subsection{Using FWIKit}
+The \href{https://github.com/abdgafartunde/fwikit/tree/v0.2.0/examples}{CPU example} generates its own recordings and illustrates frequency continuation. Download FWIKit v0.2.0 (\doi{10.5281/zenodo.25182105}) and run the following from the source directory with Python 3.11 or newer.
+\begin{verbatim}
+python -m pip install -e '.[examples]'
+python examples/classical_fwi.py --config configs/classical_independent.json \
+  --output results/first-run
+\end{verbatim}
+Use a new output directory for each run. In that directory, \texttt{comparison.png} compares the known velocity, starting model and reconstructions. The \texttt{summary.json} file records velocity and waveform errors.
+
+For OpenFWI, the \href{https://github.com/abdgafartunde/fwikit/blob/v0.2.0/scripts/README.md}{learned and hybrid guide} shows how to train a predictor or use a compatible checkpoint to turn a seismic gather into a velocity map. To refine that map with FWI, supply the prediction, the same gather and the training mean. The \href{https://github.com/abdgafartunde/fwikit/releases/download/v0.2.0/fwikit-evidence.zip}{reproduction supplement} provides the data splits, case scores and a script to regenerate the tables and paired intervals without retraining.
 
 \begin{thebibliography}{9}
 \footnotesize
