@@ -46,7 +46,7 @@ By default, the observed window matches the checkpoint's training window. For th
 
 ## Train the acquisition-aware predictor
 
-The [software companion](../docs/companion/fwikit-software-companion.pdf) uses OpenFWI training splits with both flat and curved models. Download the shards listed in the supplement's training manifest and keep the `FlatVel-A` and `CurveVel-A` directories under `OPENFWI_ROOT`. The command verifies the shard hashes and uses training-window statistics for normalization. Training requires a CUDA device with BF16 support.
+The [software companion](https://github.com/abdgafartunde/fwikit/releases/download/v0.2.0/fwikit-software-companion.pdf) uses OpenFWI training splits with both flat and curved models. Download the shards listed in the supplement's training manifest and keep the `FlatVel-A` and `CurveVel-A` directories under `OPENFWI_ROOT`. The command verifies the shard hashes and uses training-window statistics for normalization. Training requires a CUDA device with BF16 support.
 
 ```sh
 mkdir -p results

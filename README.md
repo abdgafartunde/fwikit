@@ -27,7 +27,7 @@ The learned workflow trains a velocity predictor on the fixed OpenFWI split and 
 
 The software companion derives the forward and adjoint equations and compares direct prediction with two ways of combining neural correction and FWI. On 32 held-out curved models at the same solver budget, FWI initialized by the wider predictor reduced mean velocity error by 7.70% compared with compact-network initialization. The evaluation uses synthetic OpenFWI data.
 
-- [Software companion (PDF)](docs/companion/fwikit-software-companion.pdf) and [reproduction supplement (ZIP)](docs/companion/fwikit-evidence.zip)
+- [Software companion (PDF)](https://github.com/abdgafartunde/fwikit/releases/download/v0.2.0/fwikit-software-companion.pdf) · [LaTeX source and figures](docs/companion/) · [reproduction supplement (ZIP)](docs/companion/fwikit-evidence.zip)
 - [Benchmark results](docs/BENCHMARKS.md), [numerical methods](docs/METHODS.md), and [OpenFWI data and attribution](docs/DATA.md)
 
 ## License and citation

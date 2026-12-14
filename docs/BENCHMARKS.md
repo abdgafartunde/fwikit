@@ -8,7 +8,7 @@ The tutorial generates observations on a refined grid, adds 1% relative noise, a
 
 ## Learned initialization on held-out models
 
-The software companion compares both orders of learned correction and FWI, then evaluates direct initialization separately on 32 flat and 32 curved OpenFWI models. On curved models, FWI initialized by the wider predictor reduced mean MAE by 7.70% relative to compact-network initialization (paired 95% interval 0.52%–14.28%) and by 7.20% relative to the wider prediction alone (5.53%–8.95%). The flat-layer comparison and all measures are in the [software companion](companion/fwikit-software-companion.pdf). Recompute the tables from the saved case scores in the [reproduction supplement](companion/fwikit-evidence.zip).
+The software companion compares both orders of learned correction and FWI, then evaluates direct initialization separately on 32 flat and 32 curved OpenFWI models. On curved models, FWI initialized by the wider predictor reduced mean MAE by 7.70% relative to compact-network initialization (paired 95% interval 0.52%–14.28%) and by 7.20% relative to the wider prediction alone (5.53%–8.95%). The flat-layer comparison and all measures are in the [software companion](https://github.com/abdgafartunde/fwikit/releases/download/v0.2.0/fwikit-software-companion.pdf). Recompute the tables from the saved case scores in the [reproduction supplement](companion/fwikit-evidence.zip).
 
 ## Flat layers
 
