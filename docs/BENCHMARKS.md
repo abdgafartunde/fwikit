@@ -6,6 +6,10 @@ Each inversion can be checked in two ways. Velocity mean absolute error (MAE) me
 
 The tutorial generates observations on a refined grid, adds 1% relative noise, and inverts on a coarser grid using receivers near the top and bottom of the model. Starting from a uniform 2,000 m/s model, velocity MAE was 172.91 m/s. Using the highest frequency band alone reduced it to 35.03 m/s. Progressing through 6, 11 and 18 Hz reduced it to 20.11 m/s under the same total forward-evaluation allowance. The second receiver line gives this example better depth coverage than a surface-only survey. [Run the CPU example](../examples/README.md)
 
+## Learned initialization on held-out models
+
+The software companion compares both orders of learned correction and FWI, then evaluates direct initialization separately on 32 flat and 32 curved OpenFWI models. On curved models, FWI initialized by the wider predictor reduced mean MAE by 7.70% relative to compact-network initialization (paired 95% interval 0.52%–14.28%) and by 7.20% relative to the wider prediction alone (5.53%–8.95%). The flat-layer comparison and all measures are in the [software companion](companion/fwikit-software-companion.pdf). Recompute the tables from the saved case scores in the [reproduction supplement](companion/fwikit-evidence.zip).
+
 ## Flat layers
 
 On 64 unseen FlatVel-A models, two sets of predictors received exactly the first 700 samples. Both used the same 2,000 training and 250 validation examples and three training seeds. Matching the training input window to the available observations reduced mean MAE from 77.90 to 74.13 m/s. Over the bottom 23 grid rows the error fell from 125.44 to 114.20 m/s. The change improved the seed-averaged result on 38 of the 64 models.

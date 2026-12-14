@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- Train mixed-family OpenFWI predictors and run the acquisition-aware models through the same inference command used for compact checkpoints. The prediction record identifies the architecture and observation window.
+- Compare learned initialization and waveform refinement on held-out OpenFWI models. The software companion and reproduction supplement document the methods and rebuild the reported tables from case scores.
 
 - Adopt FWIKit in the repository and installation metadata. Existing scripts continue to import the `seismic_inversion_ml` Python module.
 

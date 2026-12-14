@@ -238,6 +238,46 @@ class LearningTests(unittest.TestCase):
             _checkpoint(path, model, window, "identity", 4, 1)
             self.assertEqual(load_checkpoint(path, expected_manifest="identity")[1], window)
 
+    def test_spatial_checkpoint_through_prediction_command(self):
+        import hashlib
+
+        import torch
+
+        from scripts import predict_velocity
+        from seismic_inversion_ml.learned.spatial import SpatialInversionNet
+        from seismic_inversion_ml.learned.workflow import _checkpoint
+
+        torch.set_num_threads(1)
+        model = SpatialInversionNet(wide=True).eval()
+        norm = Normalization((0,) * 5, (1,) * 5, (1500, 4500), record_nt=700)
+        raw = np.random.default_rng(8).normal(size=GATHER_SHAPE).astype(np.float32)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "development.json"
+            manifest.write_bytes(b'{ "development": {} }\n')
+            identity = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            checkpoint = root / "spatial.pt"
+            _checkpoint(checkpoint, model, norm, identity, 17, 1)
+            gather = root / "gather.npy"
+            np.save(gather, raw)
+            out = root / "prediction"
+            args = [
+                "predict_velocity.py",
+                "--checkpoint", str(checkpoint),
+                "--manifest", str(manifest),
+                "--gather", str(gather),
+                "--output", str(out),
+            ]
+            with patch("sys.argv", args):
+                predict_velocity.main()
+            receipt = json.loads((out / "summary.json").read_text())
+            self.assertEqual(receipt["architecture"], model.architecture)
+            self.assertEqual(receipt["verified_manifest_sha256"], identity)
+            self.assertEqual(receipt["record_nt"], 700)
+            with torch.inference_mode():
+                expected = model(torch.from_numpy(norm.gather(raw))[None]).numpy()[0]
+            np.testing.assert_array_equal(np.load(out / "velocity.npy"), norm.inverse_velocity(expected))
+
     def test_training_device_has_no_cpu_fallback(self):
         from seismic_inversion_ml.learned.workflow import device_for_training
 

@@ -44,6 +44,19 @@ The output `velocity.npy` has shape `(1, 70, 70)`, with axes for channel, depth 
 
 By default, the observed window matches the checkpoint's training window. For the published curved-layer hybrid comparison, the checkpoint was trained on 1,000 samples and only the first 700 were used at inference. Train this predictor with `--config configs/learned_flatvel_full.json --manifest data/manifests/flatvel_full.json` and a separate output directory. When calling `predict_velocity.py`, use the resulting checkpoint, `--manifest data/manifests/flatvel_full.json --record-nt 700`, and the original curved-layer gather. The predictor zeros the unobserved tail before applying the checkpoint's saved training mean and scale. It records both the training and observed lengths. A shorter observed window can be selected for either kind of checkpoint. [Training configurations](../configs/README.md)
 
+## Train the acquisition-aware predictor
+
+The [software companion](../docs/companion/fwikit-software-companion.pdf) uses OpenFWI training splits with both flat and curved models. Download the shards listed in the supplement's training manifest and keep the `FlatVel-A` and `CurveVel-A` directories under `OPENFWI_ROOT`. The command verifies the shard hashes and uses training-window statistics for normalization. Training requires a CUDA device with BF16 support.
+
+```sh
+mkdir -p results
+unzip docs/companion/fwikit-evidence.zip -d results/companion
+python scripts/train_openfwi.py "$OPENFWI_ROOT" results/companion/evidence/development.json \
+  results/openfwi-training --arms M2 --seeds 17
+```
+
+Use `results/openfwi-training/M2/seed-17/best.pt` in the prediction command above and pass the same manifest to `--manifest`. Use `results/openfwi-training/mixed-mean-velocity.npy` for FWI refinement. For the curved-model comparison, `--arms M0 M2 --seeds 17 41 73` trains the compact and wider mixed-family predictors. `F0` trains the compact predictor on flat layers. Retraining in a different PyTorch or CUDA environment can change the weights and results.
+
 ## Refine the prediction
 
 Use the same gather and the mean velocity from the training run. The initial model is the learned prediction. The regularizer uses a separate reference model built by calibrating the training mean to near-offset arrivals in the gather. The calibrated Vel-A solver fits the observed window at 8, 12 and 18 Hz. It requires the Vel-A source, receiver and sampling conventions. [Method details](../docs/METHODS.md)

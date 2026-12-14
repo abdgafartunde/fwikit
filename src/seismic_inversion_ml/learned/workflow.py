@@ -15,6 +15,7 @@ from ..data.normalization import Normalization
 from ..data.paired import canonical_hash
 from ..evaluation import velocity_metrics
 from .model import CompactInversionNet
+from .spatial import RECORD_NT, SpatialInversionNet
 
 
 def device_for_training(name):
@@ -105,15 +106,21 @@ def _checkpoint(path, model, norm, identity, seed, epoch):
     )
 
 
+def new_velocity_model(architecture):
+    if architecture == CompactInversionNet.architecture:
+        return CompactInversionNet()
+    if architecture in ("spatial-v1", "spatial-wide-v1"):
+        return SpatialInversionNet(wide=architecture == "spatial-wide-v1")
+    raise ValueError(f"unknown checkpoint architecture: {architecture}")
+
+
 def load_checkpoint(path, *, expected_manifest=None, device="cpu"):
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
-    if ckpt["schema"] != 1 or ckpt["architecture"] != CompactInversionNet.architecture:
+    if ckpt["schema"] != 1:
         raise ValueError("incompatible checkpoint")
     if expected_manifest is not None and ckpt["manifest_sha256"] != expected_manifest:
         raise ValueError("checkpoint manifest mismatch")
-    model = CompactInversionNet()
-    model.load_state_dict(ckpt["model"], strict=True)
-    model.to(device).eval()
+    architecture = ckpt["architecture"]
     normalized = ckpt["normalization"]
     norm = Normalization(
         tuple(normalized["mean"]),
@@ -121,7 +128,11 @@ def load_checkpoint(path, *, expected_manifest=None, device="cpu"):
         tuple(normalized["velocity_bounds"]),
         normalized.get("record_nt"),
     )
-    return model, norm
+    if architecture in ("spatial-v1", "spatial-wide-v1") and norm.record_nt != RECORD_NT:
+        raise ValueError(f"spatial checkpoints require a {RECORD_NT}-sample training window")
+    model = new_velocity_model(architecture)
+    model.load_state_dict(ckpt["model"], strict=True)
+    return model.to(device).eval(), norm
 
 
 def overfit(dataset, norm, config, output, device):

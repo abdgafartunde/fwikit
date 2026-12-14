@@ -2,6 +2,7 @@ cff-version: 1.2.0
 message: "If you use this toolkit, please cite the software and identify the version or commit used."
 title: FWIKit
 type: software
+version: "0.2.0"
 abstract: >-
   A Python toolkit for reconstructing two-dimensional subsurface velocity from
   synthetic acoustic recordings. It compares classical full-waveform inversion,

@@ -23,15 +23,12 @@ Open `results/first-run/comparison.png` to compare the known velocity model with
 
 The learned workflow trains a velocity predictor on the fixed OpenFWI split and applies it to a held-out gather. The hybrid workflow takes that prediction and the same gather as inputs to acoustic inversion. [Training, prediction and hybrid refinement](scripts/README.md)
 
-## What the benchmarks show
+## Methods and benchmarks
 
-- **Forward modelling.** The solver reproduced 1,000-sample OpenFWI recordings on 44 flat-layer and six curved-layer models. The largest relative waveform error was 0.00506%, within the 0.1% verification threshold.
-- **Learned inversion.** When only the first 700 samples were available at inference, training on that same window reduced mean absolute velocity error from 77.90 to 74.13 m/s across 64 held-out flat-layer models and three training seeds.
-- **Hybrid inversion.** On four held-out curved-layer models, refining the neural predictions reduced relative late-waveform error from 75.15% to 37.95%, while mean absolute velocity error in the deepest third increased from 360.11 to 399.41 m/s. A closer fit to the recordings can still give a poorer estimate at depth.
+The software companion derives the forward and adjoint equations and compares direct prediction with two ways of combining neural correction and FWI. On 32 held-out curved models at the same solver budget, FWI initialized by the wider predictor reduced mean velocity error by 7.70% compared with compact-network initialization. The evaluation uses synthetic OpenFWI data.
 
-The benchmarks use synthetic geology with known velocities, which makes it possible to evaluate waveform fit and subsurface recovery separately. [Benchmark results](docs/BENCHMARKS.md) · [Methods](docs/METHODS.md) · [Data and attribution](docs/DATA.md)
-
-The software companion explains the wave solver and its adjoint, compares the two hybrid orders, and evaluates learned initialization on held-out OpenFWI models. [Companion paper (PDF)](docs/companion/fwikit-software-companion.pdf) · [Reproduction supplement (ZIP)](docs/companion/fwikit-evidence.zip)
+- [Software companion (PDF)](docs/companion/fwikit-software-companion.pdf) and [reproduction supplement (ZIP)](docs/companion/fwikit-evidence.zip)
+- [Benchmark results](docs/BENCHMARKS.md), [numerical methods](docs/METHODS.md), and [OpenFWI data and attribution](docs/DATA.md)
 
 ## License and citation
 

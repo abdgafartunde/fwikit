@@ -1,6 +1,7 @@
 """Predict a velocity map from one seismic gather using a trained checkpoint."""
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -40,9 +41,15 @@ def main():
         or not np.isfinite(x).all()
     ):
         raise ValueError("expected one finite real (5,1000,70) raw gather")
-    manifest_digest = (
-        canonical_hash(json.loads(args.manifest.read_text())) if args.manifest else None
-    )
+    manifest_digest = None
+    if args.manifest:
+        raw_manifest = args.manifest.read_bytes()
+        manifest = json.loads(raw_manifest)
+        # Mixed-family experiments recorded a digest of the original manifest bytes.
+        manifest_digest = (
+            hashlib.sha256(raw_manifest).hexdigest()
+            if "development" in manifest else canonical_hash(manifest)
+        )
     model, norm = load_checkpoint(args.checkpoint, expected_manifest=manifest_digest, device=device)
     inference_norm = norm.for_observed_window(args.record_nt)
     sync(device)
@@ -54,6 +61,7 @@ def main():
     np.save(args.output / "velocity.npy", pred)
     record = {
         "shape": list(pred.shape),
+        "architecture": model.architecture,
         "units": "m/s",
         "velocity_sha256": sha256_file(args.output / "velocity.npy"),
         "device": args.device,
